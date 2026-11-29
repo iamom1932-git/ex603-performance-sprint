@@ -4,12 +4,48 @@
 -- Command  : EXPLAIN (ANALYZE, BUFFERS) <query from fix.sql>
 -- Run it twice and keep the SECOND (warm-cache) run.
 --
--- >>> PASTE YOUR OWN PLAN OUTPUT BELOW THIS LINE, then delete this marker <<<
+Limit  (cost=52294.01..52294.06 rows=20 width=50) (actual time=369.013..369.081 rows=20 loops=1)
+  Buffers: shared hit=17037 read=6554
+  ->  Sort  (cost=52294.01..52331.51 rows=15001 width=50) (actual time=369.010..369.077 rows=20 loops=1)
+        Sort Key: (round(((sum(p.play_duration_seconds))::numeric / 60.0), 1)) DESC NULLS LAST, a.account_id
+        Sort Method: top-N heapsort  Memory: 26kB
+        Buffers: shared hit=17037 read=6554
+        ->  Finalize GroupAggregate  (cost=50017.63..51894.84 rows=15001 width=50) (actual time=290.556..363.545 rows=41767 loops=1)
+              Group Key: a.account_id
+              Buffers: shared hit=17034 read=6554
+              ->  Gather Merge  (cost=50017.63..51569.82 rows=12500 width=26) (actual time=290.489..347.980 rows=73594 loops=1)
+                    Workers Planned: 2
+                    Workers Launched: 2
+                    Buffers: shared hit=17034 read=6554
+                    ->  Partial GroupAggregate  (cost=49017.61..49126.99 rows=6250 width=26) (actual time=281.410..299.711 rows=24531 loops=3)
+                          Group Key: a.account_id
+                          Buffers: shared hit=17034 read=6554
+                          ->  Sort  (cost=49017.61..49033.24 rows=6250 width=22) (actual time=281.315..287.969 rows=40977 loops=3)
+                                Sort Key: a.account_id
+                                Sort Method: quicksort  Memory: 3334kB
+                                Buffers: shared hit=17034 read=6554
+                                Worker 0:  Sort Method: quicksort  Memory: 3267kB
+                                Worker 1:  Sort Method: quicksort  Memory: 3255kB
+                                ->  Hash Join  (cost=1632.27..48623.56 rows=6250 width=22) (actual time=31.627..246.522 rows=40977 loops=3)
+                                      Hash Cond: (p.user_id = a.account_id)
+                                      Buffers: shared hit=16962 read=6554
+                                      ->  Parallel Seq Scan on plays p  (cost=0.00..46974.88 rows=6250 width=8) (actual time=0.175..168.488 rows=40977 loops=3)
+                                            Filter: ((date(played_at) >= '2025-12-01'::date) AND (date(played_at) <= '2025-12-31'::date))
+                                            Rows Removed by Filter: 959099
+                                            Buffers: shared hit=15419 read=6554
+                                      ->  Hash  (cost=1007.12..1007.12 rows=50012 width=18) (actual time=31.243..31.244 rows=50012 loops=3)
+                                            Buckets: 65536  Batches: 1  Memory Usage: 2994kB
+                                            Buffers: shared hit=1521
+                                            ->  Seq Scan on accounts a  (cost=0.00..1007.12 rows=50012 width=18) (actual time=0.006..8.679 rows=50012 loops=3)
+                                                  Buffers: shared hit=1521
+Planning:
+  Buffers: shared hit=178
+Planning Time: 0.459 ms
+Execution Time: 369.400 ms
 
-
--- What I see in this plan (fill in from YOUR output):
---   Node type on plays        :
---   Index used (if any)       :
---   Estimated vs actual rows  :
---   Execution Time            :
---   Shared buffers (hit+read) :
+-- What I see in this plan:
+--   Node type on plays        : Parallel Seq Scan on plays, Hash Join to accounts
+--   Index used (if any)       : none (DATE(played_at) hides the column, so idx_plays_played_at cannot be used)
+--   Estimated vs actual rows  : est 6,250 per process vs actual 40,977 x 3 loops = 122,930 total (planner has no stats on DATE(played_at), so it badly underestimates)
+--   Execution Time            : 369.400 ms
+--   Shared buffers (hit+read) : hit 15,419 + read 6,554 = 21,973 at the plays scan
