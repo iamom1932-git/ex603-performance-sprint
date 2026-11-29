@@ -1,17 +1,28 @@
 -- ============================================================
--- Report B fix - "Top Listeners This Month"
+-- Report B - "Top Listeners This Month" (December 2025)
 -- Database: ex603_data
+-- Problem : WHERE DATE(p.played_at) BETWEEN ... wraps the indexed column in a
+--           function, so the query is not SARGable. idx_plays_played_at cannot
+--           be used and the planner scans all of plays.
+-- Fix     : compare the bare column to a half-open range. Same rows, no new index.
+--           DATE(played_at) BETWEEN '2025-12-01' AND '2025-12-31'
+--           is exactly  played_at >= '2025-12-01' AND played_at < '2026-01-01'
+--           (half-open, so 23:59:59.x on Dec 31 is still included).
 -- ============================================================
--- Diagnosis: idx_plays_played_at exists, but the WHERE clause wraps the
--- indexed column in a function: DATE(p.played_at). The index is on the raw
--- timestamp, not on DATE(timestamp), so the predicate is not SARGable and the
--- planner falls back to a Seq Scan on plays.
---
--- Fix: compare the bare column against a half-open range. This returns the
--- same rows (proved in verify_equivalence.sql): every timestamp on 31 Dec
--- is < '2026-01-01', and none on 1 Jan 2026 is included.
--- No new index needed: the existing idx_plays_played_at now applies.
 
+-- B-1  BEFORE: save to before_plan.txt
+-- EXPLAIN (ANALYZE, BUFFERS)
+-- SELECT a.account_id, a.name,
+--        ROUND(SUM(p.play_duration_seconds) / 60.0, 1) AS minutes
+-- FROM   accounts a
+-- JOIN   plays p ON p.user_id = a.account_id
+-- WHERE  DATE(p.played_at) BETWEEN '2025-12-01' AND '2025-12-31'
+-- GROUP  BY a.account_id, a.name
+-- ORDER  BY minutes DESC NULLS LAST, a.account_id ASC
+-- LIMIT  20;
+
+-- B-2  THE FIX (rewritten query) + AFTER plan -> after_plan.txt
+EXPLAIN (ANALYZE, BUFFERS)
 SELECT a.account_id, a.name,
        ROUND(SUM(p.play_duration_seconds) / 60.0, 1) AS minutes
 FROM   accounts a
@@ -22,17 +33,30 @@ GROUP  BY a.account_id, a.name
 ORDER  BY minutes DESC NULLS LAST, a.account_id ASC
 LIMIT  20;
 
--- ------------------------------------------------------------
--- OPTIONAL EXPERIMENT (not kept in indexes.sql): a covering version of the
--- played_at index lets this query use an Index Only Scan:
+-- B-3  Proof the rewrite returns identical rows (both EXCEPT directions should be empty)
+WITH old_q AS (
+    SELECT a.account_id, a.name, ROUND(SUM(p.play_duration_seconds) / 60.0, 1) AS minutes
+    FROM accounts a JOIN plays p ON p.user_id = a.account_id
+    WHERE DATE(p.played_at) BETWEEN '2025-12-01' AND '2025-12-31'
+    GROUP BY a.account_id, a.name
+    ORDER BY minutes DESC NULLS LAST, a.account_id ASC LIMIT 20
+), new_q AS (
+    SELECT a.account_id, a.name, ROUND(SUM(p.play_duration_seconds) / 60.0, 1) AS minutes
+    FROM accounts a JOIN plays p ON p.user_id = a.account_id
+    WHERE p.played_at >= '2025-12-01' AND p.played_at < '2026-01-01'
+    GROUP BY a.account_id, a.name
+    ORDER BY minutes DESC NULLS LAST, a.account_id ASC LIMIT 20
+)
+SELECT 'old minus new' AS direction, * FROM (SELECT * FROM old_q EXCEPT SELECT * FROM new_q) x
+UNION ALL
+SELECT 'new minus old',               * FROM (SELECT * FROM new_q EXCEPT SELECT * FROM old_q) y;
+
+-- B-4  OPTIONAL stretch (NOT part of my kept indexes): the rewrite uses a Bitmap Heap
+--      Scan because December is ~4% of the table and the index lacks user_id and
+--      play_duration_seconds. A covering index *replacing* idx_plays_played_at gives an
+--      Index Only Scan, but costs a bigger index on every insert into plays. To keep
+--      indexes.sql free of overlaps I would DROP the old one, never keep both:
 --   DROP INDEX idx_plays_played_at;
 --   CREATE INDEX idx_plays_played_at_cov
 --       ON plays (played_at) INCLUDE (user_id, play_duration_seconds);
---   VACUUM ANALYZE plays;
--- It is faster still, but the index is bigger and every new play (the table
--- grows with each listen) pays more to maintain it. For a report that reads
--- ~4% of the table, I keep the cheaper index. If you try it, restore the
--- original afterwards so indexes.sql stays accurate:
---   DROP INDEX idx_plays_played_at_cov;
---   CREATE INDEX idx_plays_played_at ON plays (played_at);
 --   VACUUM ANALYZE plays;
