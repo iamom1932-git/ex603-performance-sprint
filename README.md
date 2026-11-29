@@ -13,4 +13,3 @@
 5. Report B: run the rewritten query, capture the after plan, run the EXCEPT proof.
 6. Report C: capture the after plan (no new index).
 7. Confirm `SELECT indexname FROM pg_indexes WHERE tablename = 'plays';` matches `indexes.sql`.
-
