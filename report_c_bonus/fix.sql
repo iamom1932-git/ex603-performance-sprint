@@ -13,13 +13,13 @@
 -- ============================================================
 
 -- C-1  BEFORE: save to before_plan.txt
--- EXPLAIN (ANALYZE, BUFFERS)
--- SELECT p.played_at, s.title
--- FROM   plays p
--- JOIN   songs s ON s.song_id = p.track_id
--- WHERE  p.user_id = 1
--- ORDER  BY p.played_at DESC
--- LIMIT  50;
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT p.played_at, s.title
+FROM   plays p
+JOIN   songs s ON s.song_id = p.track_id
+WHERE  p.user_id = 1
+ORDER  BY p.played_at DESC
+LIMIT  50;
 
 -- C-2  THE FIX: idx_plays_user_played_cov from report_a/fix.sql (nothing new to create)
 
