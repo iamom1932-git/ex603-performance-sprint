@@ -1,0 +1,2 @@
+PASTE YOUR OWN OUTPUT HERE (do not copy anyone else's).
+Generate with:  bash scripts/capture.sh report_a/fix.sql report_a/after_plan.txt
