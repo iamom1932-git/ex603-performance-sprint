@@ -11,15 +11,15 @@
 -- ============================================================
 
 -- B-1  BEFORE: save to before_plan.txt
--- EXPLAIN (ANALYZE, BUFFERS)
--- SELECT a.account_id, a.name,
---        ROUND(SUM(p.play_duration_seconds) / 60.0, 1) AS minutes
--- FROM   accounts a
--- JOIN   plays p ON p.user_id = a.account_id
--- WHERE  DATE(p.played_at) BETWEEN '2025-12-01' AND '2025-12-31'
--- GROUP  BY a.account_id, a.name
--- ORDER  BY minutes DESC NULLS LAST, a.account_id ASC
--- LIMIT  20;
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT a.account_id, a.name,
+       ROUND(SUM(p.play_duration_seconds) / 60.0, 1) AS minutes
+FROM   accounts a
+JOIN   plays p ON p.user_id = a.account_id
+WHERE  DATE(p.played_at) BETWEEN '2025-12-01' AND '2025-12-31'
+GROUP  BY a.account_id, a.name
+ORDER  BY minutes DESC NULLS LAST, a.account_id ASC
+LIMIT  20;
 
 -- B-2  THE FIX (rewritten query) + AFTER plan -> after_plan.txt
 EXPLAIN (ANALYZE, BUFFERS)
