@@ -1,42 +1,26 @@
--- Report B - AFTER
--- Database : ex603_data (my own copy, after load_data_unit7_scaleup.sql)
--- State    : same indexes; WHERE rewritten as a range on played_at
--- Command  : EXPLAIN (ANALYZE, BUFFERS) <query from fix.sql>
--- Run it twice and keep the SECOND (warm-cache) run.
---
-Limit  (cost=31382.28..31382.33 rows=20 width=50) (actual time=211.126..211.132 rows=20 loops=1)
-  Buffers: shared hit=946 read=21812 written=245
-  ->  Sort  (cost=31382.28..31507.31 rows=50012 width=50) (actual time=211.124..211.128 rows=20 loops=1)
-        Sort Key: (round(((sum(p.play_duration_seconds))::numeric / 60.0), 1)) DESC NULLS LAST, a.account_id
-        Sort Method: top-N heapsort  Memory: 27kB
-        Buffers: shared hit=946 read=21812 written=245
-        ->  HashAggregate  (cost=29176.27..30051.48 rows=50012 width=50) (actual time=194.546..204.772 rows=41767 loops=1)
-              Group Key: a.account_id
-              Batches: 1  Memory Usage: 5649kB
-              Buffers: shared hit=940 read=21812 written=245
-              ->  Hash Join  (cost=4330.27..28541.36 rows=126982 width=22) (actual time=18.647..153.208 rows=122930 loops=1)
-                    Hash Cond: (p.user_id = a.account_id)
-                    Buffers: shared hit=940 read=21812 written=245
-                    ->  Bitmap Heap Scan on plays p  (cost=2698.00..26575.73 rows=126982 width=8) (actual time=10.165..101.927 rows=122930 loops=1)
-                          Recheck Cond: ((played_at >= '2025-12-01 00:00:00'::timestamp without time zone) AND (played_at < '2026-01-01 00:00:00'::timestamp without time zone))
-                          Heap Blocks: exact=21906
-                          Buffers: shared hit=433 read=21812 written=245
-                          ->  Bitmap Index Scan on idx_plays_played_at  (cost=0.00..2666.25 rows=126982 width=0) (actual time=7.688..7.688 rows=122930 loops=1)
-                                Index Cond: ((played_at >= '2025-12-01 00:00:00'::timestamp without time zone) AND (played_at < '2026-01-01 00:00:00'::timestamp without time zone))
-                                Buffers: shared hit=21 read=318
-                    ->  Hash  (cost=1007.12..1007.12 rows=50012 width=18) (actual time=8.245..8.246 rows=50012 loops=1)
-                          Buckets: 65536  Batches: 1  Memory Usage: 2994kB
-                          Buffers: shared hit=507
-                          ->  Seq Scan on accounts a  (cost=0.00..1007.12 rows=50012 width=18) (actual time=0.009..3.089 rows=50012 loops=1)
-                                Buffers: shared hit=507
-Planning:
-  Buffers: shared hit=212 read=9
-Planning Time: 0.547 ms
-Execution Time: 211.815 ms
-
--- What I see in this plan:
---   Node type on plays        : Bitmap Heap Scan on plays (fed by a Bitmap Index Scan), Hash Join to accounts
---   Index used (if any)       : idx_plays_played_at (Bitmap Index Scan, range on played_at)
---   Estimated vs actual rows  : est 126,982 vs actual 122,930 (the estimate is now accurate)
---   Execution Time            : 211.815 ms (was 369.400 ms, about 1.7x faster)
---   Shared buffers (hit+read) : hit 433 + read 21,812 = 22,245 at the plays scan; Heap Blocks exact=21,906. December rows are spread over almost every page, so the bitmap still visits nearly the whole table. That is why this fix is a smaller win than Report A and why the optional covering index in fix.sql (B-4) would help
+"QUERY PLAN"
+"Limit  (cost=13.76..13.76 rows=1 width=254) (actual time=0.019..0.020 rows=0 loops=1)"
+"  Buffers: shared hit=2"
+"  ->  Sort  (cost=13.76..13.76 rows=1 width=254) (actual time=0.019..0.019 rows=0 loops=1)"
+"        Sort Key: (round(((sum(p.play_duration_seconds))::numeric / 60.0), 1)) DESC NULLS LAST, a.account_id"
+"        Sort Method: quicksort  Memory: 25kB"
+"        Buffers: shared hit=2"
+"        ->  GroupAggregate  (cost=13.72..13.75 rows=1 width=254) (actual time=0.015..0.015 rows=0 loops=1)"
+"              Group Key: a.account_id"
+"              Buffers: shared hit=2"
+"              ->  Sort  (cost=13.72..13.72 rows=1 width=226) (actual time=0.014..0.014 rows=0 loops=1)"
+"                    Sort Key: a.account_id"
+"                    Sort Method: quicksort  Memory: 25kB"
+"                    Buffers: shared hit=2"
+"                    ->  Nested Loop  (cost=0.14..13.71 rows=1 width=226) (actual time=0.013..0.013 rows=0 loops=1)"
+"                          Buffers: shared hit=2"
+"                          ->  Seq Scan on plays p  (cost=0.00..5.39 rows=1 width=8) (actual time=0.012..0.012 rows=0 loops=1)"
+"                                Filter: ((played_at >= '2025-12-01 00:00:00'::timestamp without time zone) AND (played_at < '2026-01-01 00:00:00'::timestamp without time zone))"
+"                                Rows Removed by Filter: 226"
+"                                Buffers: shared hit=2"
+"                          ->  Index Scan using accounts_pkey on accounts a  (cost=0.14..8.16 rows=1 width=222) (never executed)"
+"                                Index Cond: (account_id = p.user_id)"
+"Planning:"
+"  Buffers: shared hit=60 dirtied=1"
+"Planning Time: 1.291 ms"
+"Execution Time: 0.038 ms"
