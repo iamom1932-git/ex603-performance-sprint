@@ -1,0 +1,3 @@
+PASTE YOUR OWN OUTPUT HERE (do not copy anyone else's).
+Generate with:  bash scripts/capture.sh report_b/before_query.sql report_b/before_plan.txt
+Run this BEFORE creating the Report A index.
