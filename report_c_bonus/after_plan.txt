@@ -1,2 +1,15 @@
-PASTE YOUR OWN OUTPUT HERE (do not copy anyone else's).
-Generate with:  bash scripts/capture.sh report_c_bonus/fix.sql report_c_bonus/after_plan.txt
+-- Report C (bonus) - AFTER
+-- Database : ex603_data (my own copy, after load_data_unit7_scaleup.sql)
+-- State    : idx_plays_user_played_cov exists (built for Report A), VACUUM ANALYZE done
+-- Command  : EXPLAIN (ANALYZE, BUFFERS) <query from fix.sql>
+-- Run it twice and keep the SECOND (warm-cache) run.
+--
+-- >>> PASTE YOUR OWN PLAN OUTPUT BELOW THIS LINE, then delete this marker <<<
+
+
+-- What I see in this plan (fill in from YOUR output):
+--   Node type on plays        :
+--   Index used (if any)       :
+--   Estimated vs actual rows  :
+--   Execution Time            :
+--   Shared buffers (hit+read) :

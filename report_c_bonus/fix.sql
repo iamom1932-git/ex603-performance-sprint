@@ -1,19 +1,30 @@
 -- ============================================================
--- Bonus Report C fix - "Your Recent Listening"
+-- Report C (bonus) - "Your Recent Listening" (user_id = 1, 50 newest plays)
 -- Database: ex603_data
+-- Problem : no index starts with user_id, so the planner either walks
+--           idx_plays_played_at backward filtering for user 1, or scans the table.
+-- Fix     : NO new index. idx_plays_user_played_cov (user_id, played_at) INCLUDE
+--           (track_id), built for Report A, already holds all three plays columns
+--           this query needs. user_id = 1 is the equality prefix and played_at is
+--           the next key, so rows are already in order: the planner reads the last
+--           50 entries of that listener's range backward and stops (Index Only Scan
+--           Backward, no sort). One index serves A and C.
+-- ORDER OF WORK: capture before_plan.txt BEFORE creating the Report A index.
 -- ============================================================
--- Diagnosis: with only idx_plays_played_at, the planner walks that index
--- backwards (newest first) and filters user_id = 1 on every row, discarding
--- other listeners' rows until it has found 50 of user 1's.
---
--- Fix: NO new index. idx_plays_user_played_at_inc (from Report A) already
--- holds user_id, played_at and track_id. Within one user_id its entries are
--- sorted by played_at, so ORDER BY played_at DESC LIMIT 50 reads the last 50
--- entries of user 1 (a backward Index Only Scan) and stops. That is why
--- Report A's index is (user_id, played_at) and not the other way round.
---
--- Run Report A's fix.sql first; this file only repeats the query.
 
+-- C-1  BEFORE: save to before_plan.txt
+-- EXPLAIN (ANALYZE, BUFFERS)
+-- SELECT p.played_at, s.title
+-- FROM   plays p
+-- JOIN   songs s ON s.song_id = p.track_id
+-- WHERE  p.user_id = 1
+-- ORDER  BY p.played_at DESC
+-- LIMIT  50;
+
+-- C-2  THE FIX: idx_plays_user_played_cov from report_a/fix.sql (nothing new to create)
+
+-- C-3  AFTER: -> after_plan.txt
+EXPLAIN (ANALYZE, BUFFERS)
 SELECT p.played_at, s.title
 FROM   plays p
 JOIN   songs s ON s.song_id = p.track_id
