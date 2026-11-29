@@ -4,12 +4,30 @@
 -- Command  : EXPLAIN (ANALYZE, BUFFERS) <query from fix.sql>
 -- Run it twice and keep the SECOND (warm-cache) run.
 --
--- >>> PASTE YOUR OWN PLAN OUTPUT BELOW THIS LINE, then delete this marker <<<
+Limit  (cost=0.59..441.70 rows=50 width=154) (actual time=1.070..8.404 rows=50 loops=1)
+  Buffers: shared hit=7366
+  ->  Nested Loop  (cost=0.59..173808.68 rows=19701 width=154) (actual time=1.069..8.377 rows=50 loops=1)
+        Buffers: shared hit=7366
+        ->  Index Scan Backward using idx_plays_played_at on plays p  (cost=0.43..173312.18 rows=19701 width=12) (actual time=1.049..8.289 rows=50 loops=1)
+              Filter: (user_id = 1)
+              Rows Removed by Filter: 7233
+              Buffers: shared hit=7326
+        ->  Memoize  (cost=0.16..0.18 rows=1 width=150) (actual time=0.001..0.001 rows=1 loops=50)
+              Cache Key: p.track_id
+              Cache Mode: logical
+              Hits: 30  Misses: 20  Evictions: 0  Overflows: 0  Memory Usage: 3kB
+              Buffers: shared hit=40
+              ->  Index Scan using songs_pkey on songs s  (cost=0.15..0.17 rows=1 width=150) (actual time=0.001..0.001 rows=1 loops=20)
+                    Index Cond: (song_id = p.track_id)
+                    Buffers: shared hit=40
+Planning:
+  Buffers: shared hit=197
+Planning Time: 0.365 ms
+Execution Time: 8.439 ms
 
-
--- What I see in this plan (fill in from YOUR output):
---   Node type on plays        :
---   Index used (if any)       :
---   Estimated vs actual rows  :
---   Execution Time            :
---   Shared buffers (hit+read) :
+-- What I see in this plan:
+--   Node type on plays        : Index Scan Backward on plays, Nested Loop to songs (Memoize on track_id)
+--   Index used (if any)       : idx_plays_played_at, walked backward with Filter: user_id = 1
+--   Estimated vs actual rows  : est 19,701 rows vs actual 50 (LIMIT 50 stops the scan early); Rows Removed by Filter: 7,233
+--   Execution Time            : 8.439 ms
+--   Shared buffers (hit+read) : hit 7,326 at the plays scan (7,366 total); about 7,283 index entries read to find 50 for user 1
