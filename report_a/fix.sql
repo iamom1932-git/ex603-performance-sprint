@@ -12,16 +12,16 @@
 -- ============================================================
 
 -- A-1  BEFORE: run this (State: only idx_plays_played_at) and save to before_plan.txt
-EXPLAIN (ANALYZE, BUFFERS)
-SELECT s.song_id, s.title, COUNT(*) AS play_count
-FROM   plays p
-JOIN   songs s ON s.song_id = p.track_id
-WHERE  p.user_id = 1
-  AND  p.played_at >= '2025-01-01'
-  AND  p.played_at <  '2026-01-01'
-GROUP  BY s.song_id, s.title
-ORDER  BY play_count DESC, s.song_id ASC
-LIMIT  20;
+-- EXPLAIN (ANALYZE, BUFFERS)
+-- SELECT s.song_id, s.title, COUNT(*) AS play_count
+-- FROM   plays p
+-- JOIN   songs s ON s.song_id = p.track_id
+-- WHERE  p.user_id = 1
+--   AND  p.played_at >= '2025-01-01'
+--   AND  p.played_at <  '2026-01-01'
+-- GROUP  BY s.song_id, s.title
+-- ORDER  BY play_count DESC, s.song_id ASC
+-- LIMIT  20;
 
 -- A-2  THE FIX
 CREATE INDEX idx_plays_user_played_cov
